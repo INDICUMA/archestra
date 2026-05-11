@@ -6,6 +6,10 @@ import {
 import { z } from "zod";
 import { schema } from "@/database";
 
+const LimitCleanupIntervalSchema = z
+  .enum(["1h", "12h", "24h", "1w", "1m"])
+  .nullable();
+
 /**
  * Entity types that can have limits applied
  */
@@ -36,18 +40,25 @@ export const SelectLimitSchema = createSelectSchema(schema.limitsTable, {
   entityType: LimitEntityTypeSchema,
   limitType: LimitTypeSchema,
   model: z.array(z.string()).nullable().optional(),
+  managedBy: z.string().nullable().optional(),
+  cleanupInterval: LimitCleanupIntervalSchema.optional(),
 });
 export const InsertLimitSchema = createInsertSchema(schema.limitsTable, {
   entityType: LimitEntityTypeSchema,
   limitType: LimitTypeSchema,
   model: z.array(z.string()).nullable().optional(),
+  managedBy: z.string().nullable().optional(),
+  cleanupInterval: LimitCleanupIntervalSchema.optional(),
 });
 export const UpdateLimitSchema = createUpdateSchema(schema.limitsTable, {
   entityType: LimitEntityTypeSchema,
   limitType: LimitTypeSchema,
   model: z.array(z.string()).nullable().optional(),
+  managedBy: z.string().nullable().optional(),
+  cleanupInterval: LimitCleanupIntervalSchema.optional(),
 }).omit({
   id: true,
+  managedBy: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -57,6 +68,7 @@ export const UpdateLimitSchema = createUpdateSchema(schema.limitsTable, {
  */
 export const CreateLimitSchema = InsertLimitSchema.omit({
   id: true,
+  managedBy: true,
   createdAt: true,
   updatedAt: true,
 }).refine(

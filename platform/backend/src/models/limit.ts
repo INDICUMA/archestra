@@ -34,6 +34,8 @@ type LimitsCleanupIntervalSqlLiteral =
   | "1 month";
 
 class LimitModel {
+  static readonly DEFAULT_USER_LIMIT_MANAGED_BY = "default_user_limit";
+
   // limitsCleanupIntervalSqlLiterals exists basically to compile-time check set of literals
   static readonly limitsCleanupIntervalSqlLiterals: Record<
     Exclude<OrganizationLimitCleanupInterval, null>,
@@ -252,6 +254,160 @@ class LimitModel {
     return true;
   }
 
+  static async syncDefaultUserLimitsForOrganization(
+    organizationId: string,
+    defaultUserLimitValue: number | null,
+  ): Promise<void> {
+    const managedLimitCondition = and(
+      eq(schema.limitsTable.entityType, "user"),
+      eq(
+        schema.limitsTable.managedBy,
+        LimitModel.DEFAULT_USER_LIMIT_MANAGED_BY,
+      ),
+      sql`EXISTS (
+        SELECT 1 FROM ${schema.membersTable}
+        WHERE ${schema.membersTable.userId} = ${schema.limitsTable.entityId}
+          AND ${schema.membersTable.organizationId} = ${organizationId}
+      )`,
+    );
+
+    if (defaultUserLimitValue === null) {
+      await db.delete(schema.limitsTable).where(managedLimitCondition);
+      return;
+    }
+
+    const members = await db
+      .select({ userId: schema.membersTable.userId })
+      .from(schema.membersTable)
+      .where(eq(schema.membersTable.organizationId, organizationId));
+    const memberUserIds = members.map((member) => member.userId);
+
+    if (memberUserIds.length === 0) {
+      return;
+    }
+
+    const existingLimits = await db
+      .select({
+        id: schema.limitsTable.id,
+        entityId: schema.limitsTable.entityId,
+      })
+      .from(schema.limitsTable)
+      .where(
+        and(
+          eq(schema.limitsTable.entityType, "user"),
+          eq(
+            schema.limitsTable.managedBy,
+            LimitModel.DEFAULT_USER_LIMIT_MANAGED_BY,
+          ),
+          inArray(schema.limitsTable.entityId, memberUserIds),
+        ),
+      );
+
+    const existingUserIds = new Set(
+      existingLimits.map((limit) => limit.entityId),
+    );
+    const existingLimitIds = existingLimits.map((limit) => limit.id);
+
+    if (existingLimitIds.length > 0) {
+      await db
+        .update(schema.limitsTable)
+        .set({
+          limitValue: defaultUserLimitValue,
+          model: null,
+          cleanupInterval: null,
+        })
+        .where(inArray(schema.limitsTable.id, existingLimitIds));
+    }
+
+    const missingUserIds = memberUserIds.filter(
+      (userId) => !existingUserIds.has(userId),
+    );
+
+    if (missingUserIds.length === 0) {
+      return;
+    }
+
+    await db.insert(schema.limitsTable).values(
+      missingUserIds.map((userId) => ({
+        entityType: "user" as const,
+        entityId: userId,
+        limitType: "token_cost" as const,
+        limitValue: defaultUserLimitValue,
+        model: null,
+        cleanupInterval: null,
+        managedBy: LimitModel.DEFAULT_USER_LIMIT_MANAGED_BY,
+      })),
+    );
+  }
+
+  static async ensureDefaultUserLimitForMember(
+    userId: string,
+    organizationId: string,
+  ): Promise<void> {
+    const [organization] = await db
+      .select({
+        defaultUserLimitValue: schema.organizationsTable.defaultUserLimitValue,
+      })
+      .from(schema.organizationsTable)
+      .where(eq(schema.organizationsTable.id, organizationId));
+
+    if (!organization?.defaultUserLimitValue) {
+      return;
+    }
+
+    const [member] = await db
+      .select({ id: schema.membersTable.id })
+      .from(schema.membersTable)
+      .where(
+        and(
+          eq(schema.membersTable.userId, userId),
+          eq(schema.membersTable.organizationId, organizationId),
+        ),
+      )
+      .limit(1);
+
+    if (!member) {
+      return;
+    }
+
+    const [existingLimit] = await db
+      .select({ id: schema.limitsTable.id })
+      .from(schema.limitsTable)
+      .where(
+        and(
+          eq(schema.limitsTable.entityType, "user"),
+          eq(schema.limitsTable.entityId, userId),
+          eq(
+            schema.limitsTable.managedBy,
+            LimitModel.DEFAULT_USER_LIMIT_MANAGED_BY,
+          ),
+        ),
+      )
+      .limit(1);
+
+    if (existingLimit) {
+      await db
+        .update(schema.limitsTable)
+        .set({
+          limitValue: organization.defaultUserLimitValue,
+          model: null,
+          cleanupInterval: null,
+        })
+        .where(eq(schema.limitsTable.id, existingLimit.id));
+      return;
+    }
+
+    await db.insert(schema.limitsTable).values({
+      entityType: "user",
+      entityId: userId,
+      limitType: "token_cost",
+      limitValue: organization.defaultUserLimitValue,
+      model: null,
+      cleanupInterval: null,
+      managedBy: LimitModel.DEFAULT_USER_LIMIT_MANAGED_BY,
+    });
+  }
+
   /**
    * Get token usage for a specific agent
    * Returns the sum of input and output tokens from all interactions
@@ -362,11 +518,11 @@ class LimitModel {
 
       const organizationId =
         options.entities?.organization ?? options.allForOrganizationId;
-      const limitsResetInterval =
+      const defaultLimitsResetInterval =
         await LimitModel.resolveLimitsCleanupIntervalSqlLiteral(organizationId);
 
       const limitIdsToReset = await LimitModel.findLimitIdsToReset(
-        limitsResetInterval,
+        defaultLimitsResetInterval,
         options,
       );
       await LimitModel.resetLimitsUsage(limitIdsToReset);
@@ -433,7 +589,7 @@ class LimitModel {
   }
 
   static async findLimitIdsToReset(
-    limitsResetInterval: LimitsCleanupIntervalSqlLiteral,
+    defaultLimitsResetInterval: LimitsCleanupIntervalSqlLiteral,
     options: LimitsCleanupOptions,
   ): Promise<string[]> {
     const filterConditions: SQL[] = [];
@@ -497,7 +653,9 @@ class LimitModel {
       return [];
     }
 
-    const cutoffIntervalSqlExpr = sql`now() - interval ${sql.raw(`'${limitsResetInterval}'`)}`;
+    const limitCleanupIntervalSqlExpr =
+      LimitModel.limitCleanupIntervalSqlExpression(defaultLimitsResetInterval);
+    const cutoffIntervalSqlExpr = sql`now() - (${limitCleanupIntervalSqlExpr})`;
 
     const limitsToReset = await db
       .select({ id: schema.limitsTable.id })
@@ -513,6 +671,21 @@ class LimitModel {
       );
 
     return limitsToReset.map((l) => l.id);
+  }
+
+  private static limitCleanupIntervalSqlExpression(
+    defaultLimitsResetInterval: LimitsCleanupIntervalSqlLiteral,
+  ) {
+    return sql`
+      CASE ${schema.limitsTable.cleanupInterval}
+        WHEN '1h' THEN interval '1 hour'
+        WHEN '12h' THEN interval '12 hours'
+        WHEN '24h' THEN interval '24 hours'
+        WHEN '1w' THEN interval '1 week'
+        WHEN '1m' THEN interval '1 month'
+        ELSE interval ${sql.raw(`'${defaultLimitsResetInterval}'`)}
+      END
+    `;
   }
 
   /**
@@ -612,6 +785,11 @@ export class LimitValidationService {
 
       // Get organization ID to cleanup and check organization limits (either from teams or fallback)
       let organizationId: string | null = null;
+      const [agent] = await db
+        .select({ organizationId: schema.agentsTable.organizationId })
+        .from(schema.agentsTable)
+        .where(eq(schema.agentsTable.id, agentId))
+        .limit(1);
       if (agentTeamIds.length > 0) {
         const teams = await db
           .select()
@@ -620,6 +798,8 @@ export class LimitValidationService {
         if (teams.length > 0 && teams[0].organizationId) {
           organizationId = teams[0].organizationId;
         }
+      } else if (agent?.organizationId) {
+        organizationId = agent.organizationId;
       } else {
         // If agent has no teams, check if there are any organization limits to apply
         const existingOrgLimits = await db
@@ -646,6 +826,13 @@ export class LimitValidationService {
       }
       if (organizationId) {
         entities.organization = organizationId;
+      }
+
+      if (userId && organizationId) {
+        await LimitModel.ensureDefaultUserLimitForMember(
+          userId,
+          organizationId,
+        );
       }
 
       logger.info({ entities }, `[LimitValidation] Running limits cleanup`);

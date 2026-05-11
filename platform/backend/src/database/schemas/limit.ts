@@ -8,7 +8,11 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
-import type { LimitEntityType, LimitType } from "@/types";
+import type {
+  LimitEntityType,
+  LimitType,
+  OrganizationLimitCleanupInterval,
+} from "@/types";
 
 const limitsTable = pgTable(
   "limits",
@@ -20,12 +24,15 @@ const limitsTable = pgTable(
     limitValue: integer("limit_value").notNull(),
     mcpServerName: varchar("mcp_server_name", { length: 255 }),
     toolName: varchar("tool_name", { length: 255 }),
+    managedBy: varchar("managed_by", { length: 64 }),
     // JSONB array stores multiple models for a single limit (e.g., ["gpt-4o", "claude-3-5-sonnet"])
     // This is the "source of truth" for which models a limit covers, enabling:
     // 1. Fast lookups: WHERE model ? 'gpt-4o' to find limits covering this model
     // 2. Initialization: Create limit_model_usage records for each model on limit creation
     // 3. Validation: Check if incoming interaction's model is within limit scope
     model: jsonb("model").$type<string[] | null>(),
+    cleanupInterval:
+      varchar("cleanup_interval").$type<OrganizationLimitCleanupInterval>(),
     lastCleanup: timestamp("last_cleanup", { mode: "date" }),
     createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { mode: "date" })

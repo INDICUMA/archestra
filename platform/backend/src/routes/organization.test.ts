@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 import type * as originalConfigModule from "@/config";
 import * as embeddingClients from "@/knowledge-base/embedding-clients";
+import LimitModel from "@/models/limit";
 import LlmProviderApiKeyModel from "@/models/llm-provider-api-key";
 import LlmProviderApiKeyModelLinkModel from "@/models/llm-provider-api-key-model";
 import ModelModel from "@/models/model";
@@ -435,6 +436,44 @@ describe("organization routes", () => {
         compressionScope: "organization",
         convertToolResultsToToon: false,
         limitCleanupInterval: "12h",
+      });
+    });
+
+    test("syncs default user limits for existing members", async ({
+      makeUser,
+      makeMember,
+    }) => {
+      const member = await makeUser();
+      await makeMember(member.id, organizationId);
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: "/api/organization/llm-settings",
+        payload: {
+          defaultUserLimitValue: 25,
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        defaultUserLimitValue: 25,
+      });
+
+      const limits = await LimitModel.findAll(
+        "user",
+        member.id,
+        "token_cost",
+        organizationId,
+      );
+
+      expect(limits).toHaveLength(1);
+      expect(limits[0]).toMatchObject({
+        entityType: "user",
+        entityId: member.id,
+        limitValue: 25,
+        model: null,
+        cleanupInterval: null,
+        managedBy: LimitModel.DEFAULT_USER_LIMIT_MANAGED_BY,
       });
     });
   });

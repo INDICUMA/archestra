@@ -119811,12 +119811,27 @@
                         "type": "string",
                         "maxLength": 255
                       },
+                      "managedBy": {
+                        "nullable": true,
+                        "type": "string"
+                      },
                       "model": {
                         "nullable": true,
                         "type": "array",
                         "items": {
                           "type": "string"
                         }
+                      },
+                      "cleanupInterval": {
+                        "nullable": true,
+                        "type": "string",
+                        "enum": [
+                          "1h",
+                          "12h",
+                          "24h",
+                          "1w",
+                          "1m"
+                        ]
                       },
                       "lastCleanup": {
                         "nullable": true,
@@ -120169,6 +120184,17 @@
                       "type": "string"
                     }
                   },
+                  "cleanupInterval": {
+                    "nullable": true,
+                    "type": "string",
+                    "enum": [
+                      "1h",
+                      "12h",
+                      "24h",
+                      "1w",
+                      "1m"
+                    ]
+                  },
                   "lastCleanup": {
                     "nullable": true
                   }
@@ -120232,12 +120258,27 @@
                       "type": "string",
                       "maxLength": 255
                     },
+                    "managedBy": {
+                      "nullable": true,
+                      "type": "string"
+                    },
                     "model": {
                       "nullable": true,
                       "type": "array",
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "cleanupInterval": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": [
+                        "1h",
+                        "12h",
+                        "24h",
+                        "1w",
+                        "1m"
+                      ]
                     },
                     "lastCleanup": {
                       "nullable": true,
@@ -120575,12 +120616,27 @@
                       "type": "string",
                       "maxLength": 255
                     },
+                    "managedBy": {
+                      "nullable": true,
+                      "type": "string"
+                    },
                     "model": {
                       "nullable": true,
                       "type": "array",
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "cleanupInterval": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": [
+                        "1h",
+                        "12h",
+                        "24h",
+                        "1w",
+                        "1m"
+                      ]
                     },
                     "lastCleanup": {
                       "nullable": true,
@@ -120905,6 +120961,17 @@
                       "type": "string"
                     }
                   },
+                  "cleanupInterval": {
+                    "nullable": true,
+                    "type": "string",
+                    "enum": [
+                      "1h",
+                      "12h",
+                      "24h",
+                      "1w",
+                      "1m"
+                    ]
+                  },
                   "lastCleanup": {
                     "nullable": true
                   }
@@ -120974,12 +121041,27 @@
                       "type": "string",
                       "maxLength": 255
                     },
+                    "managedBy": {
+                      "nullable": true,
+                      "type": "string"
+                    },
                     "model": {
                       "nullable": true,
                       "type": "array",
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "cleanupInterval": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": [
+                        "1h",
+                        "12h",
+                        "24h",
+                        "1w",
+                        "1m"
+                      ]
                     },
                     "lastCleanup": {
                       "nullable": true,
@@ -149140,6 +149222,12 @@
                         "1m"
                       ]
                     },
+                    "defaultUserLimitValue": {
+                      "nullable": true,
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    },
                     "onboardingComplete": {
                       "type": "boolean"
                     },
@@ -149449,6 +149537,7 @@
                     "createdAt",
                     "metadata",
                     "limitCleanupInterval",
+                    "defaultUserLimitValue",
                     "onboardingComplete",
                     "theme",
                     "customFont",
@@ -149938,6 +150027,12 @@
                         "1m"
                       ]
                     },
+                    "defaultUserLimitValue": {
+                      "nullable": true,
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    },
                     "onboardingComplete": {
                       "type": "boolean"
                     },
@@ -150247,6 +150342,7 @@
                     "createdAt",
                     "metadata",
                     "limitCleanupInterval",
+                    "defaultUserLimitValue",
                     "onboardingComplete",
                     "theme",
                     "customFont",
@@ -151007,6 +151103,12 @@
                         "1m"
                       ]
                     },
+                    "defaultUserLimitValue": {
+                      "nullable": true,
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    },
                     "onboardingComplete": {
                       "type": "boolean"
                     },
@@ -151316,6 +151418,7 @@
                     "createdAt",
                     "metadata",
                     "limitCleanupInterval",
+                    "defaultUserLimitValue",
                     "onboardingComplete",
                     "theme",
                     "customFont",
@@ -151628,6 +151731,12 @@
                       "1w",
                       "1m"
                     ]
+                  },
+                  "defaultUserLimitValue": {
+                    "nullable": true,
+                    "type": "integer",
+                    "exclusiveMinimum": true,
+                    "maximum": 9007199254740991
                   }
                 }
               }
@@ -151677,6 +151786,12 @@
                         "1w",
                         "1m"
                       ]
+                    },
+                    "defaultUserLimitValue": {
+                      "nullable": true,
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
                     },
                     "onboardingComplete": {
                       "type": "boolean"
@@ -151987,6 +152102,7 @@
                     "createdAt",
                     "metadata",
                     "limitCleanupInterval",
+                    "defaultUserLimitValue",
                     "onboardingComplete",
                     "theme",
                     "customFont",
@@ -152367,6 +152483,12 @@
                         "1m"
                       ]
                     },
+                    "defaultUserLimitValue": {
+                      "nullable": true,
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    },
                     "onboardingComplete": {
                       "type": "boolean"
                     },
@@ -152676,6 +152798,7 @@
                     "createdAt",
                     "metadata",
                     "limitCleanupInterval",
+                    "defaultUserLimitValue",
                     "onboardingComplete",
                     "theme",
                     "customFont",
@@ -153100,6 +153223,12 @@
                         "1m"
                       ]
                     },
+                    "defaultUserLimitValue": {
+                      "nullable": true,
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    },
                     "onboardingComplete": {
                       "type": "boolean"
                     },
@@ -153409,6 +153538,7 @@
                     "createdAt",
                     "metadata",
                     "limitCleanupInterval",
+                    "defaultUserLimitValue",
                     "onboardingComplete",
                     "theme",
                     "customFont",
@@ -153758,6 +153888,12 @@
                         "1m"
                       ]
                     },
+                    "defaultUserLimitValue": {
+                      "nullable": true,
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    },
                     "onboardingComplete": {
                       "type": "boolean"
                     },
@@ -154067,6 +154203,7 @@
                     "createdAt",
                     "metadata",
                     "limitCleanupInterval",
+                    "defaultUserLimitValue",
                     "onboardingComplete",
                     "theme",
                     "customFont",
@@ -154429,6 +154566,12 @@
                         "1m"
                       ]
                     },
+                    "defaultUserLimitValue": {
+                      "nullable": true,
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    },
                     "onboardingComplete": {
                       "type": "boolean"
                     },
@@ -154738,6 +154881,7 @@
                     "createdAt",
                     "metadata",
                     "limitCleanupInterval",
+                    "defaultUserLimitValue",
                     "onboardingComplete",
                     "theme",
                     "customFont",
@@ -155067,6 +155211,12 @@
                         "1m"
                       ]
                     },
+                    "defaultUserLimitValue": {
+                      "nullable": true,
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    },
                     "onboardingComplete": {
                       "type": "boolean"
                     },
@@ -155376,6 +155526,7 @@
                     "createdAt",
                     "metadata",
                     "limitCleanupInterval",
+                    "defaultUserLimitValue",
                     "onboardingComplete",
                     "theme",
                     "customFont",
@@ -156018,6 +156169,12 @@
                         "1m"
                       ]
                     },
+                    "defaultUserLimitValue": {
+                      "nullable": true,
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    },
                     "onboardingComplete": {
                       "type": "boolean"
                     },
@@ -156327,6 +156484,7 @@
                     "createdAt",
                     "metadata",
                     "limitCleanupInterval",
+                    "defaultUserLimitValue",
                     "onboardingComplete",
                     "theme",
                     "customFont",

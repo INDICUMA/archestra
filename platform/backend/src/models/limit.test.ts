@@ -2,6 +2,7 @@ import { describe, expect, test } from "@/test";
 import { CreateLimitSchema } from "@/types";
 import AgentTeamModel from "./agent-team";
 import LimitModel, { LimitValidationService } from "./limit";
+import OrganizationModel from "./organization";
 
 describe("CreateLimitSchema", () => {
   test("normalizes empty array to null for token_cost", () => {
@@ -1690,6 +1691,40 @@ describe("LimitValidationService", () => {
 });
 
 describe("cleanupLimitsIfNeeded", () => {
+  test("ensures default user limit for a new organization member", async ({
+    makeOrganization,
+    makeUser,
+    makeMember,
+  }) => {
+    const org = await makeOrganization();
+    const user = await makeUser();
+    await makeMember(user.id, org.id);
+
+    await OrganizationModel.patch(org.id, { defaultUserLimitValue: 40 });
+    await LimitModel.syncDefaultUserLimitsForOrganization(org.id, 40);
+
+    const newUser = await makeUser();
+    await makeMember(newUser.id, org.id);
+    await LimitModel.ensureDefaultUserLimitForMember(newUser.id, org.id);
+
+    const limits = await LimitModel.findAll(
+      "user",
+      newUser.id,
+      "token_cost",
+      org.id,
+    );
+
+    expect(limits).toHaveLength(1);
+    expect(limits[0]).toMatchObject({
+      entityType: "user",
+      entityId: newUser.id,
+      limitType: "token_cost",
+      limitValue: 40,
+      model: null,
+      managedBy: LimitModel.DEFAULT_USER_LIMIT_MANAGED_BY,
+    });
+  });
+
   test("cleans up organization limits", async ({ makeOrganization }) => {
     const org = await makeOrganization();
 
@@ -1938,6 +1973,62 @@ describe("cleanupLimitsIfNeeded", () => {
     const modelUsage = await LimitModel.getRawModelUsage(limit.id);
     expect(modelUsage[0].currentUsageTokensIn).toBe(500);
     expect(modelUsage[0].currentUsageTokensOut).toBe(500);
+  });
+
+  test("uses the configured cleanup interval on each limit", async ({
+    makeAgent,
+  }) => {
+    const agent = await makeAgent({ name: "Test Agent" });
+
+    const hourlyLimit = await LimitModel.create({
+      entityType: "agent",
+      entityId: agent.id,
+      limitType: "token_cost",
+      limitValue: 1000000,
+      model: ["gpt-4o"],
+      cleanupInterval: "1h",
+    });
+
+    const weeklyLimit = await LimitModel.create({
+      entityType: "agent",
+      entityId: agent.id,
+      limitType: "token_cost",
+      limitValue: 1000000,
+      model: ["gpt-4o-mini"],
+      cleanupInterval: "1w",
+    });
+
+    await LimitModel.updateTokenLimitUsage(
+      "agent",
+      agent.id,
+      "gpt-4o",
+      500,
+      500,
+    );
+    await LimitModel.updateTokenLimitUsage(
+      "agent",
+      agent.id,
+      "gpt-4o-mini",
+      300,
+      300,
+    );
+
+    const twoHoursAgo = new Date();
+    twoHoursAgo.setHours(twoHoursAgo.getHours() - 2);
+    await LimitModel.patch(hourlyLimit.id, { lastCleanup: twoHoursAgo });
+    await LimitModel.patch(weeklyLimit.id, { lastCleanup: twoHoursAgo });
+
+    await LimitModel.cleanupLimitsIfNeeded({
+      entities: { agent: agent.id },
+    });
+
+    const hourlyUsage = await LimitModel.getRawModelUsage(hourlyLimit.id);
+    expect(hourlyUsage[0].currentUsageTokensIn).toBe(0);
+    expect(hourlyUsage[0].currentUsageTokensOut).toBe(0);
+
+    const weeklyUsage = await LimitModel.getRawModelUsage(weeklyLimit.id);
+    expect(weeklyUsage[0].currentUsageTokensIn).toBe(300);
+    expect(weeklyUsage[0].currentUsageTokensOut).toBe(300);
   });
 
   test("cleans limits with null lastCleanup", async ({

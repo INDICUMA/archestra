@@ -269,6 +269,79 @@ describe("limits routes", () => {
       expect(gpt4oUsage.tokensOut).toBe(0);
     });
 
+    test("cleanup uses a limit-specific cleanup interval when configured", async ({
+      makeAgent,
+    }) => {
+      const agent = await makeAgent({
+        name: "Test Agent",
+        organizationId,
+      });
+
+      const hourlyLimit = await LimitModel.create({
+        entityType: "agent",
+        entityId: agent.id,
+        limitType: "token_cost",
+        limitValue: 1000000,
+        model: ["gpt-4o"],
+        cleanupInterval: "1h",
+      });
+      const weeklyLimit = await LimitModel.create({
+        entityType: "agent",
+        entityId: agent.id,
+        limitType: "token_cost",
+        limitValue: 1000000,
+        model: ["gpt-4o-mini"],
+        cleanupInterval: "1w",
+      });
+
+      await LimitModel.updateTokenLimitUsage(
+        "agent",
+        agent.id,
+        "gpt-4o",
+        500,
+        500,
+      );
+      await LimitModel.updateTokenLimitUsage(
+        "agent",
+        agent.id,
+        "gpt-4o-mini",
+        300,
+        300,
+      );
+
+      const twoHoursAgo = new Date();
+      twoHoursAgo.setHours(twoHoursAgo.getHours() - 2);
+      await LimitModel.patch(hourlyLimit.id, { lastCleanup: twoHoursAgo });
+      await LimitModel.patch(weeklyLimit.id, { lastCleanup: twoHoursAgo });
+
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/limits",
+      });
+
+      expect(response.statusCode).toBe(200);
+
+      const body = response.json();
+      const returnedHourlyLimit = body.find(
+        (l: { id: string }) => l.id === hourlyLimit.id,
+      );
+      const returnedWeeklyLimit = body.find(
+        (l: { id: string }) => l.id === weeklyLimit.id,
+      );
+
+      const hourlyUsage = returnedHourlyLimit.modelUsage.find(
+        (u: { model: string }) => u.model === "gpt-4o",
+      );
+      expect(hourlyUsage.tokensIn).toBe(0);
+      expect(hourlyUsage.tokensOut).toBe(0);
+
+      const weeklyUsage = returnedWeeklyLimit.modelUsage.find(
+        (u: { model: string }) => u.model === "gpt-4o-mini",
+      );
+      expect(weeklyUsage.tokensIn).toBe(300);
+      expect(weeklyUsage.tokensOut).toBe(300);
+    });
+
     test("calls cleanupLimitsIfNeeded with query parameters when provided", async ({
       makeAgent,
     }) => {

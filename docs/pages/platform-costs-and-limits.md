@@ -30,11 +30,13 @@ Usage limits are guardrails for LLM spend. Archestra supports token-cost limits 
 
 Use organization limits for a shared platform-wide budget. Use team limits when different groups need separate spend caps. Use user limits to track and control per-user spend. Use agent limits to control spend for chat agents, and LLM proxy limits to control spend for LLM proxy profiles. Use virtual key limits to control spend per API key.
 
+Admins can also configure a default user limit in LLM settings. When enabled, Archestra creates and maintains that token-cost limit for every current user and applies it to future users as they use the platform.
+
 Limits are evaluated from recorded model usage, so pricing configuration affects token-cost limits directly.
 
 ## Limit Cleanup
 
-Limit usage is periodically reset according to the configured cleanup interval. This is an operational setting, not a retention policy. It controls how often expired or completed limit windows are cleaned up so counters stay accurate and limit storage does not grow unnecessarily.
+Limit usage is periodically reset according to each limit's cleanup interval. The organization-level cleanup interval acts as the default for new limits and for any existing limits that do not define their own interval. This is an operational setting, not a retention policy. It controls how often expired or completed limit windows are cleaned up so counters stay accurate and limit storage does not grow unnecessarily.
 
 Use shorter intervals if you rely on tighter reset windows and want counters refreshed more aggressively.
 

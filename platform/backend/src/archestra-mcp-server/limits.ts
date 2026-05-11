@@ -10,7 +10,12 @@ import {
 import { z } from "zod";
 import logger from "@/logging";
 import { LimitModel } from "@/models";
-import { LimitEntityTypeSchema, LimitTypeSchema, UuidIdSchema } from "@/types";
+import {
+  LimitEntityTypeSchema,
+  LimitTypeSchema,
+  OrganizationLimitCleanupIntervalSchema,
+  UuidIdSchema,
+} from "@/types";
 import {
   catchError,
   defineArchestraTool,
@@ -45,6 +50,9 @@ const LimitOutputItemSchema = z.object({
     .nullable()
     .optional()
     .describe("Tool name for tool-specific limits, if any."),
+  cleanupInterval: OrganizationLimitCleanupIntervalSchema.optional().describe(
+    "Optional reset interval for this limit. Null or omitted uses the organization default.",
+  ),
 });
 
 const CreateLimitToolArgsSchema = z
@@ -74,6 +82,10 @@ const CreateLimitToolArgsSchema = z
       .string()
       .optional()
       .describe("Tool name. Required for tool_calls limits."),
+    cleanup_interval:
+      OrganizationLimitCleanupIntervalSchema.optional().describe(
+        "Optional reset interval for this limit. Omit or pass null to use the organization default.",
+      ),
   })
   .strict()
   .superRefine((args, ctx) => {
@@ -128,6 +140,7 @@ const registry = defineArchestraTools([
               : null,
           mcpServerName: args.mcp_server_name,
           toolName: args.tool_name,
+          cleanupInterval: args.cleanup_interval,
         });
 
         return structuredSuccessResult(
@@ -140,7 +153,11 @@ const registry = defineArchestraTools([
             limit.limitValue
           }${limit.model ? `\nModel: ${limit.model}` : "\nModel: All models"}${
             limit.mcpServerName ? `\nMCP Server: ${limit.mcpServerName}` : ""
-          }${limit.toolName ? `\nTool: ${limit.toolName}` : ""}`,
+          }${limit.toolName ? `\nTool: ${limit.toolName}` : ""}${
+            limit.cleanupInterval
+              ? `\nCleanup Interval: ${limit.cleanupInterval}`
+              : "\nCleanup Interval: Organization default"
+          }`,
         );
       } catch (error) {
         return catchError(error, "creating limit");
@@ -205,6 +222,9 @@ const registry = defineArchestraTools([
             if (limit.mcpServerName)
               result += `\n  MCP Server: ${limit.mcpServerName}`;
             if (limit.toolName) result += `\n  Tool: ${limit.toolName}`;
+            if (limit.cleanupInterval)
+              result += `\n  Cleanup Interval: ${limit.cleanupInterval}`;
+            else result += `\n  Cleanup Interval: Organization default`;
             if (limit.lastCleanup)
               result += `\n  Last Cleanup: ${limit.lastCleanup}`;
             return result;
@@ -232,6 +252,10 @@ const registry = defineArchestraTools([
           .number()
           .optional()
           .describe("Optional new limit value."),
+        cleanup_interval:
+          OrganizationLimitCleanupIntervalSchema.optional().describe(
+            "Optional new reset interval for this limit. Pass null to use the organization default.",
+          ),
       })
       .strict(),
     outputSchema: z.object({
@@ -250,6 +274,9 @@ const registry = defineArchestraTools([
         if (args.limit_value !== undefined) {
           updateData.limitValue = args.limit_value;
         }
+        if (args.cleanup_interval !== undefined) {
+          updateData.cleanupInterval = args.cleanup_interval;
+        }
 
         if (Object.keys(updateData).length === 0) {
           return errorResult("No fields provided to update.");
@@ -263,7 +290,7 @@ const registry = defineArchestraTools([
 
         return structuredSuccessResult(
           { limit },
-          `Successfully updated limit.\n\nLimit ID: ${limit.id}\nEntity Type: ${limit.entityType}\nEntity ID: ${limit.entityId}\nLimit Type: ${limit.limitType}\nLimit Value: ${limit.limitValue}`,
+          `Successfully updated limit.\n\nLimit ID: ${limit.id}\nEntity Type: ${limit.entityType}\nEntity ID: ${limit.entityId}\nLimit Type: ${limit.limitType}\nLimit Value: ${limit.limitValue}\nCleanup Interval: ${limit.cleanupInterval ?? "Organization default"}`,
         );
       } catch (error) {
         return catchError(error, "updating limit");
